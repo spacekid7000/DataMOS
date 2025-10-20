@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Audio Mosaicking - DATABEND</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>DATABEND</h1>
+        <p class="subtitle">Audio Mosaicking Tool</p>
+      </header>
+
+      <main>
+        <!-- Left Column -->
+        <div class="main-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>1. UPLOAD AUDIO</h2>
+            </div>
+            <div class="card-content">
+              <div class="upload-area-wrapper">
+                <div class="upload-area">
+                  <input type="file" id="sourceFile" accept="audio/*" />
+                  <label for="sourceFile" class="file-input-label">
+                    <span class="file-label-title">Source Audio</span>
+                    <span class="file-name" id="sourceFileName"
+                      >No file selected</span
+                    >
+                  </label>
+                </div>
+
+                <div class="flip-container">
+                  <button
+                    id="flipBtn"
+                    onclick="flipInputs()"
+                    title="Flip Source and Target"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                      <path
+                        d="M15.5 14.5c0-2.8 2.2-5 5-5v3l3.5-4-3.5-4v3c-3.9 0-7 3.1-7 7s3.1 7 7 7v-3c-2.8 0-5-2.2-5-5zM4.5 9.5v-3c2.8 0 5 2.2 5 5s-2.2 5-5 5v-3c1.7 0 3-1.3 3-3s-1.3-3-3-3z"
+                      />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="upload-area">
+                  <input type="file" id="targetFile" accept="audio/*" />
+                  <label for="targetFile" class="file-input-label">
+                    <span class="file-label-title">Target Audio</span>
+                    <span class="file-name" id="targetFileName"
+                      >No file selected</span
+                    >
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>2. CONFIGURE PROCESSORS</h2>
+            </div>
+            <div class="card-content">
+              <div class="control-group">
+                <label for="styleSlider">Style</label>
+                <div class="slider-wrapper">
+                  <span class="slider-label">Exact</span>
+                  <input
+                    type="range"
+                    id="styleSlider"
+                    min="0"
+                    max="100"
+                    value="25"
+                  />
+                  <span class="slider-label">Loose</span>
+                </div>
+              </div>
+              <div class="control-group">
+                <label for="analysisMethod">Analysis Method</label>
+                <select id="analysisMethod">
+                  <option value="fft">FFT</option>
+                  <option value="wavelet" selected>Wavelet</option>
+                  <option value="granular">Granular</option>
+                  <option value="lpc">LPC</option>
+                  <option value="chroma">Chroma</option>
+                </select>
+              </div>
+              <div class="control-group">
+                <label for="sliceLength"
+                  >Slice Length (ms):
+                  <span id="sliceLengthValue">5</span></label
+                >
+                <input
+                  type="range"
+                  id="sliceLength"
+                  min="5"
+                  max="20"
+                  value="5"
+                  step="1"
+                />
+              </div>
+              <div class="control-group">
+                <label for="overlap"
+                  >Overlap (%): <span id="overlapValue">25</span></label
+                >
+                <input
+                  type="range"
+                  id="overlap"
+                  min="0"
+                  max="50"
+                  value="25"
+                  step="5"
+                />
+              </div>
+              <div class="control-group">
+                <label for="matchThreshold"
+                  >Match Threshold:
+                  <span id="matchThresholdValue">0.9</span></label
+                >
+                <input
+                  type="range"
+                  id="matchThreshold"
+                  min="0.1"
+                  max="1.0"
+                  value="0.9"
+                  step="0.1"
+                />
+              </div>
+              <div class="action-buttons">
+                <button
+                  class="btn btn-primary"
+                  onclick="processAudio()"
+                  id="processBtn"
+                  disabled
+                >
+                  Process
+                </button>
+                <button class="btn" onclick="toggleLoop()" id="loopBtn">
+                  Loop
+                </button>
+                <button
+                  class="btn"
+                  onclick="exportAudio('wav')"
+                  id="exportBtn"
+                  disabled
+                >
+                  Export WAV
+                </button>
+                <button
+                  class="btn"
+                  onclick="sendToDataBand()"
+                  id="sendBtn"
+                  disabled
+                >
+                  Send to DataBand
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="main-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>3. REVIEW AND EXPORT</h2>
+            </div>
+            <div class="card-content">
+              <div class="waveform-container">
+                <div class="waveform-header">
+                  <h3>Source</h3>
+                  <button
+                    class="play-button"
+                    id="playSource"
+                    onclick="playWaveform('source')"
+                    disabled
+                  ></button>
+                </div>
+                <div class="canvas-wrapper">
+                  <canvas id="sourceCanvas"></canvas>
+                  <div class="playhead" id="sourcePlayhead"></div>
+                </div>
+              </div>
+              <div class="waveform-container">
+                <div class="waveform-header">
+                  <h3>Target</h3>
+                  <button
+                    class="play-button"
+                    id="playTarget"
+                    onclick="playWaveform('target')"
+                    disabled
+                  ></button>
+                </div>
+                <div class="canvas-wrapper">
+                  <canvas id="targetCanvas"></canvas>
+                  <div class="playhead" id="targetPlayhead"></div>
+                </div>
+              </div>
+              <div class="waveform-container">
+                <div class="waveform-header">
+                  <h3>Output</h3>
+                  <button
+                    class="play-button"
+                    id="playOutput"
+                    onclick="playWaveform('output')"
+                    disabled
+                  ></button>
+                </div>
+                <div class="canvas-wrapper">
+                  <canvas id="outputCanvas"></canvas>
+                  <div class="playhead" id="outputPlayhead"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2>STATUS</h2>
+            </div>
+            <div class="card-content">
+              <div class="status">
+                <div id="statusText">
+                  Ready. Upload source and target audio files to begin.
+                </div>
+                <div
+                  class="progress-bar"
+                  style="display: none"
+                  id="progressBar"
+                >
+                  <div class="progress-fill" id="progressFill"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script>
+      // Global variables
+      let audioContext;
+      let sourceBuffer = null;
+      let targetBuffer = null;
+      let outputBuffer = null;
+      let currentSource = null;
+      let playingType = null;
+      let isLooping = false;
+      let animationFrameId = null;
+      let playbackStartTime = 0;
+
+      function initAudioContext() {
+        if (!audioContext) {
+          audioContext = new (window.AudioContext ||
+            window.webkitAudioContext)();
+        }
+      }
+
+      function lerp(a, b, t) {
+        return a * (1 - t) + b * t;
+      }
+
+      function updateControlsFromStyleSlider() {
+        const styleSlider = document.getElementById("styleSlider");
+        const sliceLengthSlider = document.getElementById("sliceLength");
+        const sliceLengthValue = document.getElementById("sliceLengthValue");
+        const overlapSlider = document.getElementById("overlap");
+        const overlapValue = document.getElementById("overlapValue");
+        const matchThresholdSlider = document.getElementById("matchThreshold");
+        const matchThresholdValue = document.getElementById(
+          "matchThresholdValue"
+        );
+
+        const t = styleSlider.value / 100;
+
+        const sliceLengthMin = 5,
+          sliceLengthMax = 15;
+        const overlapMin = 25,
+          overlapMax = 0;
+        const matchThresholdMin = 0.9,
+          matchThresholdMax = 0.3;
+
+        const newSliceLength = Math.round(
+          lerp(sliceLengthMin, sliceLengthMax, t)
+        );
+        const newOverlap = Math.round(lerp(overlapMin, overlapMax, t) / 5) * 5;
+        const newMatchThreshold = lerp(matchThresholdMin, matchThresholdMax, t);
+
+        sliceLengthSlider.value = newSliceLength;
+        sliceLengthValue.textContent = newSliceLength;
+
+        overlapSlider.value = newOverlap;
+        overlapValue.textContent = newOverlap;
+
+        matchThresholdSlider.value = newMatchThreshold.toFixed(1);
+        matchThresholdValue.textContent = newMatchThreshold.toFixed(1);
+      }
+
+      document
+        .getElementById("styleSlider")
+        .addEventListener("input", updateControlsFromStyleSlider);
+      document.addEventListener(
+        "DOMContentLoaded",
+        updateControlsFromStyleSlider
+      );
+
+      function toggleLoop() {
+        isLooping = !isLooping;
+        const loopBtn = document.getElementById("loopBtn");
+        loopBtn.classList.toggle("active", isLooping);
+
+        if (currentSource) {
+          currentSource.loop = isLooping;
+        }
+      }
+
+      function flipInputs() {
+        stopPlayback();
+
+        [sourceBuffer, targetBuffer] = [targetBuffer, sourceBuffer];
+
+        const sourceNameEl = document.getElementById("sourceFileName");
+        const targetNameEl = document.getElementById("targetFileName");
+        [sourceNameEl.textContent, targetNameEl.textContent] = [
+          targetNameEl.textContent,
+          sourceNameEl.textContent,
+        ];
+        [sourceNameEl.style.color, targetNameEl.style.color] = [
+          targetNameEl.style.color,
+          sourceNameEl.style.color,
+        ];
+
+        const sourceCanvas = document.getElementById("sourceCanvas");
+        const targetCanvas = document.getElementById("targetCanvas");
+        const sourceCtx = sourceCanvas.getContext("2d");
+        const targetCtx = targetCanvas.getContext("2d");
+
+        sourceCtx.clearRect(0, 0, sourceCanvas.width, sourceCanvas.height);
+        targetCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+        if (sourceBuffer) drawWaveform(sourceBuffer, "sourceCanvas");
+        if (targetBuffer) drawWaveform(targetBuffer, "targetCanvas");
+
+        document.getElementById("playSource").disabled = !sourceBuffer;
+        document.getElementById("playTarget").disabled = !targetBuffer;
+
+        updateStatus("Source and Target have been flipped.");
+      }
+
+      document.getElementById("sliceLength").addEventListener("input", (e) => {
+        document.getElementById("sliceLengthValue").textContent =
+          e.target.value;
+      });
+
+      document.getElementById("overlap").addEventListener("input", (e) => {
+        document.getElementById("overlapValue").textContent = e.target.value;
+      });
+
+      document
+        .getElementById("matchThreshold")
+        .addEventListener("input", (e) => {
+          document.getElementById("matchThresholdValue").textContent =
+            e.target.value;
+        });
+
+      document.getElementById("sourceFile").addEventListener("change", (e) => {
+        handleFileUpload(e.target.files[0], "source");
+      });
+
+      document.getElementById("targetFile").addEventListener("change", (e) => {
+        handleFileUpload(e.target.files[0], "target");
+      });
+
+      async function handleFileUpload(file, type) {
+        if (!file) return;
+
+        initAudioContext();
+        updateStatus(`Loading ${type} audio...`, true);
+
+        const fileNameElement = document.getElementById(`${type}FileName`);
+        fileNameElement.textContent = file.name;
+        fileNameElement.style.color = "var(--primary-text-color)";
+
+        const arrayBuffer = await file.arrayBuffer();
+        const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+
+        if (type === "source") {
+          sourceBuffer = audioBuffer;
+          drawWaveform(audioBuffer, "sourceCanvas");
+          document.getElementById("playSource").disabled = false;
+        } else {
+          targetBuffer = audioBuffer;
+          drawWaveform(audioBuffer, "targetCanvas");
+          document.getElementById("playTarget").disabled = false;
+        }
+
+        if (sourceBuffer && targetBuffer) {
+          document.getElementById("processBtn").disabled = false;
+          updateStatus("Ready to process.");
+        } else {
+          updateStatus(
+            `${type} loaded. Upload ${
+              type === "source" ? "target" : "source"
+            } audio.`
+          );
+        }
+      }
+
+      function stopPlayback() {
+        if (currentSource) {
+          currentSource.stop();
+          currentSource.onended = null; // Prevent onended from firing
+        }
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        document
+          .querySelectorAll(".playhead")
+          .forEach((p) => (p.style.display = "none"));
+        document.querySelectorAll(".play-button").forEach((btn) => {
+          btn.classList.remove("playing");
+        });
+        currentSource = null;
+        playingType = null;
+      }
+
+      function playWaveform(type) {
+        if (playingType === type) {
+          stopPlayback();
+          return;
+        }
+
+        stopPlayback();
+
+        let buffer = null;
+        if (type === "source") buffer = sourceBuffer;
+        else if (type === "target") buffer = targetBuffer;
+        else if (type === "output") buffer = outputBuffer;
+
+        if (!buffer) return;
+
+        initAudioContext();
+        currentSource = audioContext.createBufferSource();
+        currentSource.buffer = buffer;
+        currentSource.loop = isLooping;
+        currentSource.connect(audioContext.destination);
+
+        const button = document.getElementById(
+          `play${type.charAt(0).toUpperCase() + type.slice(1)}`
+        );
+        const playhead = document.getElementById(`${type}Playhead`);
+
+        button.classList.add("playing");
+        playingType = type;
+
+        playbackStartTime = audioContext.currentTime;
+        playhead.style.left = "0%";
+        playhead.style.display = "block";
+
+        const update = () => {
+          if (!currentSource) return;
+          const elapsedTime = audioContext.currentTime - playbackStartTime;
+          let progress = elapsedTime / buffer.duration;
+
+          if (isLooping) {
+            progress %= 1;
+          }
+
+          if (progress < 1) {
+            playhead.style.left = `${progress * 100}%`;
+            animationFrameId = requestAnimationFrame(update);
+          } else {
+            playhead.style.left = "100%";
+          }
+        };
+
+        animationFrameId = requestAnimationFrame(update);
+
+        currentSource.onended = () => {
+          if (playingType === type && !isLooping) {
+            stopPlayback();
+          }
+        };
+
+        currentSource.start(0);
+      }
+
+      function drawWaveform(audioBuffer, canvasId) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext("2d");
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+
+        const width = canvas.width / dpr;
+        const height = canvas.height / dpr;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const data = audioBuffer.getChannelData(0);
+        const step = Math.ceil(data.length / width);
+        const amp = height / 2;
+
+        ctx.strokeStyle = "#A0A0A0";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+
+        for (let i = 0; i < width; i++) {
+          let min = 1.0;
+          let max = -1.0;
+
+          for (let j = 0; j < step; j++) {
+            const datum = data[i * step + j];
+            if (datum < min) min = datum;
+            if (datum > max) max = datum;
+          }
+
+          ctx.moveTo(i, (1 + min) * amp);
+          ctx.lineTo(i, (1 + max) * amp);
+        }
+
+        ctx.stroke();
+      }
+
+      async function processAudio() {
+        stopPlayback();
+
+        if (!sourceBuffer || !targetBuffer) {
+          updateStatus("Error: Both source and target files required.");
+          return;
+        }
+
+        updateStatus("Processing audio...", true);
+        document.getElementById("processBtn").disabled = true;
+        document.getElementById("exportBtn").disabled = true;
+        document.getElementById("sendBtn").disabled = true;
+        document.getElementById("playOutput").disabled = true;
+        showProgress(true);
+
+        try {
+          const method = document.getElementById("analysisMethod").value;
+          const sliceLengthMs = parseInt(
+            document.getElementById("sliceLength").value
+          );
+          const overlapPercent = parseInt(
+            document.getElementById("overlap").value
+          );
+          const threshold = parseFloat(
+            document.getElementById("matchThreshold").value
+          );
+
+          const sliceLengthSamples = Math.floor(
+            (sliceLengthMs / 1000) * sourceBuffer.sampleRate
+          );
+          const overlapSamples = Math.floor(
+            sliceLengthSamples * (overlapPercent / 100)
+          );
+          const hopSize = sliceLengthSamples - overlapSamples;
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          updateProgress(20);
+          const sourceSlices = sliceAudio(
+            sourceBuffer,
+            sliceLengthSamples,
+            hopSize
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          updateProgress(40);
+          const sourceFeatures = analyzeSlices(
+            sourceSlices,
+            method,
+            sourceBuffer.sampleRate
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          updateProgress(60);
+          const targetSlices = sliceAudio(
+            targetBuffer,
+            sliceLengthSamples,
+            hopSize
+          );
+          const targetFeatures = analyzeSlices(
+            targetSlices,
+            method,
+            targetBuffer.sampleRate
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          updateProgress(80);
+          const matchedSlices = matchSlices(
+            sourceSlices,
+            sourceFeatures,
+            targetFeatures,
+            threshold,
+            method
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          outputBuffer = reconstructAudio(
+            matchedSlices,
+            sourceBuffer.sampleRate,
+            overlapSamples
+          );
+
+          drawWaveform(outputBuffer, "outputCanvas");
+
+          updateProgress(100);
+          updateStatus("Processing complete.");
+          document.getElementById("exportBtn").disabled = false;
+          document.getElementById("sendBtn").disabled = false;
+          document.getElementById("playOutput").disabled = false;
+          showProgress(false);
+        } catch (error) {
+          updateStatus(`Error: ${error.message}`);
+          console.error(error);
+        }
+
+        document.getElementById("processBtn").disabled = false;
+      }
+
+      function sliceAudio(buffer, sliceLength, hopSize) {
+        const channelData = buffer.getChannelData(0);
+        const slices = [];
+        for (let i = 0; i + sliceLength < channelData.length; i += hopSize) {
+          slices.push(channelData.slice(i, i + sliceLength));
+        }
+        return slices;
+      }
+
+      function analyzeSlices(slices, method, sampleRate) {
+        return slices.map((slice) => {
+          if (method === "fft") return analyzeFFT(slice);
+          if (method === "wavelet") return analyzeWavelet(slice);
+          if (method === "lpc") return analyzeLPC(slice);
+          if (method === "chroma") return analyzeChroma(slice, sampleRate);
+          return analyzeEnergy(slice);
+        });
+      }
+
+      function analyzeFFT(slice) {
+        const maxSamples = Math.min(256, slice.length);
+        const downsampledSlice = new Float32Array(maxSamples);
+        const step = Math.floor(slice.length / maxSamples);
+        for (let i = 0; i < maxSamples; i++) {
+          downsampledSlice[i] = slice[i * step] || 0;
+        }
+        const magnitudes = new Float32Array(maxSamples / 2);
+        for (let k = 0; k < maxSamples / 2; k++) {
+          let real = 0,
+            imag = 0;
+          const freqFactor = (2 * Math.PI * k) / maxSamples;
+          for (let n = 0; n < maxSamples; n++) {
+            const angle = freqFactor * n;
+            real += downsampledSlice[n] * Math.cos(angle);
+            imag -= downsampledSlice[n] * Math.sin(angle);
+          }
+          magnitudes[k] = Math.sqrt(real * real + imag * imag);
+        }
+        let weightedSum = 0,
+          magnitudeSum = 0;
+        for (let i = 0; i < magnitudes.length; i++) {
+          weightedSum += i * magnitudes[i];
+          magnitudeSum += magnitudes[i];
+        }
+        const centroid = magnitudeSum > 0 ? weightedSum / magnitudeSum : 0;
+        const energy = magnitudes.reduce((sum, mag) => sum + mag * mag, 0);
+        return { centroid, energy };
+      }
+
+      function analyzeWavelet(slice) {
+        const maxSamples = Math.min(256, slice.length);
+        const signal = new Array(maxSamples);
+        const step = Math.floor(slice.length / maxSamples);
+        for (let i = 0; i < maxSamples; i++) {
+          signal[i] = slice[i * step] || 0;
+        }
+        const coeffs = haarWavelet(signal);
+        const energy = coeffs.reduce((sum, c) => sum + c * c, 0);
+        return { energy, coeffs: coeffs.slice(0, 32) };
+      }
+
+      function haarWavelet(signal) {
+        let len = 1;
+        while (len < signal.length) len *= 2;
+        const result = new Array(len).fill(0);
+        for (let i = 0; i < signal.length; i++) result[i] = signal[i];
+        let currentLen = len;
+        const sqrt2 = Math.sqrt(2);
+        while (currentLen > 1) {
+          const halfLen = currentLen / 2;
+          const temp = new Array(currentLen);
+          for (let i = 0; i < halfLen; i++) {
+            const idx = i * 2;
+            temp[i] = (result[idx] + result[idx + 1]) / sqrt2;
+            temp[halfLen + i] = (result[idx] - result[idx + 1]) / sqrt2;
+          }
+          for (let i = 0; i < currentLen; i++) result[i] = temp[i];
+          currentLen = halfLen;
+        }
+        return result;
+      }
+
+      function analyzeEnergy(slice) {
+        const rms = Math.sqrt(
+          slice.reduce((sum, val) => sum + val * val, 0) / slice.length
+        );
+        const zcr = zeroCrossingRate(slice);
+        return { energy: rms, zcr };
+      }
+
+      function zeroCrossingRate(slice) {
+        let crossings = 0;
+        for (let i = 1; i < slice.length; i++) {
+          if (
+            (slice[i] >= 0 && slice[i - 1] < 0) ||
+            (slice[i] < 0 && slice[i - 1] >= 0)
+          ) {
+            crossings++;
+          }
+        }
+        return crossings / slice.length;
+      }
+
+      function analyzeLPC(slice, order = 12) {
+        const ac = new Float32Array(order + 1);
+        for (let i = 0; i <= order; i++) {
+          let sum = 0;
+          for (let j = 0; j < slice.length - i; j++) {
+            sum += slice[j] * slice[j + i];
+          }
+          ac[i] = sum;
+        }
+
+        let a = new Float32Array(order + 1);
+        let e = ac[0];
+        a[0] = 1;
+
+        for (let i = 1; i <= order; i++) {
+          let k = -ac[i];
+          for (let j = 1; j < i; j++) {
+            k -= a[j] * ac[i - j];
+          }
+          if (e === 0) e = 0.0001; // Avoid division by zero
+          k /= e;
+
+          const a_prev = a.slice(0, i + 1);
+          for (let j = 1; j <= i; j++) {
+            a[j] = a_prev[j] + k * a_prev[i - j + 1];
+          }
+          e *= 1 - k * k;
+        }
+        const energy = Math.sqrt(
+          slice.reduce((sum, val) => sum + val * val, 0) / slice.length
+        );
+        return { lpc: a.slice(1), energy: energy };
+      }
+
+      function analyzeChroma(slice, sampleRate) {
+        const fftSize = 512;
+        const chroma = new Float32Array(12).fill(0);
+        const magnitudes = new Float32Array(fftSize / 2);
+
+        for (let k = 0; k < fftSize / 2; k++) {
+          let real = 0,
+            imag = 0;
+          const freqFactor = (2 * Math.PI * k) / fftSize;
+          for (let n = 0; n < fftSize; n++) {
+            const sample = slice[n] || 0;
+            const angle = freqFactor * n;
+            real += sample * Math.cos(angle);
+            imag -= sample * Math.sin(angle);
+          }
+          magnitudes[k] = Math.sqrt(real * real + imag * imag);
+        }
+
+        for (let i = 0; i < magnitudes.length; i++) {
+          const freq = (i * sampleRate) / fftSize;
+          if (freq > 0) {
+            const midiNum = 69 + 12 * Math.log2(freq / 440);
+            const chromaBin = Math.round(midiNum) % 12;
+            if (chromaBin >= 0 && chromaBin < 12) {
+              chroma[chromaBin] += magnitudes[i];
+            }
+          }
+        }
+
+        const norm = Math.sqrt(chroma.reduce((sum, val) => sum + val * val, 0));
+        if (norm > 0) {
+          for (let i = 0; i < 12; i++) {
+            chroma[i] /= norm;
+          }
+        }
+        return { chroma };
+      }
+
+      function matchSlices(
+        sourceSlices,
+        sourceFeatures,
+        targetFeatures,
+        threshold,
+        method
+      ) {
+        const matched = [];
+        const numTargets = targetFeatures.length;
+        const numSources = sourceFeatures.length;
+
+        const distanceMultipliers = {
+          fft: 10,
+          wavelet: 10,
+          granular: 1,
+          lpc: 2,
+          chroma: 0.5,
+        };
+        const effectiveThreshold =
+          threshold * (distanceMultipliers[method] || 1);
+
+        for (let i = 0; i < numTargets; i++) {
+          const targetFeature = targetFeatures[i];
+          let bestMatch = 0;
+          let bestDistance = Infinity;
+          for (let j = 0; j < numSources; j++) {
+            const distance = computeDistance(targetFeature, sourceFeatures[j]);
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              bestMatch = j;
+            }
+          }
+          if (bestDistance < effectiveThreshold) {
+            matched.push(sourceSlices[bestMatch]);
+          } else {
+            const randomIdx = Math.floor(Math.random() * sourceSlices.length);
+            matched.push(sourceSlices[randomIdx]);
+          }
+        }
+        return matched;
+      }
+
+      function computeDistance(feat1, feat2) {
+        if (feat1.coeffs) {
+          // Wavelet
+          let sum = 0;
+          for (
+            let i = 0;
+            i < Math.min(feat1.coeffs.length, feat2.coeffs.length);
+            i++
+          ) {
+            sum += Math.abs(feat1.coeffs[i] - feat2.coeffs[i]);
+          }
+          return sum;
+        } else if (feat1.lpc) {
+          // LPC
+          let sum = 0;
+          for (let i = 0; i < feat1.lpc.length; i++) {
+            sum += (feat1.lpc[i] - feat2.lpc[i]) ** 2;
+          }
+          const lpcDistance = Math.sqrt(sum);
+          const energyDistance = Math.abs(feat1.energy - feat2.energy);
+          return lpcDistance + energyDistance * 5;
+        } else if (feat1.chroma) {
+          // Chroma
+          let dotProduct = 0;
+          for (let i = 0; i < 12; i++) {
+            dotProduct += feat1.chroma[i] * feat2.chroma[i];
+          }
+          return 1 - dotProduct;
+        } else if (feat1.centroid !== undefined) {
+          // FFT
+          return (
+            Math.abs(feat1.centroid - feat2.centroid) +
+            Math.abs(feat1.energy - feat2.energy) * 0.001
+          );
+        }
+        // Granular (Energy/ZCR)
+        return (
+          Math.abs(feat1.energy - feat2.energy) +
+          Math.abs(feat1.zcr - feat2.zcr)
+        );
+      }
+
+      function reconstructAudio(slices, sampleRate, overlapSamples) {
+        if (slices.length === 0) return null;
+        const sliceLength = slices[0].length;
+        const hopSize = sliceLength - overlapSamples;
+        const totalLength = slices.length * hopSize + overlapSamples;
+        const output = new Float32Array(totalLength);
+        const window =
+          overlapSamples > 0 ? createHannWindow(sliceLength) : null;
+        for (let i = 0; i < slices.length; i++) {
+          const offset = i * hopSize;
+          for (let j = 0; j < sliceLength; j++) {
+            if (offset + j < totalLength) {
+              const windowValue = window ? window[j] : 1;
+              output[offset + j] += slices[i][j] * windowValue;
+            }
+          }
+        }
+        let max = 0;
+        for (let i = 0; i < output.length; i++) {
+          max = Math.max(max, Math.abs(output[i]));
+        }
+        if (max > 0) {
+          const scale = 0.95 / max;
+          for (let i = 0; i < output.length; i++) {
+            output[i] *= scale;
+          }
+        }
+        const buffer = audioContext.createBuffer(1, output.length, sampleRate);
+        buffer.copyToChannel(output, 0);
+        return buffer;
+      }
+
+      function createHannWindow(length) {
+        const window = new Float32Array(length);
+        for (let i = 0; i < length; i++) {
+          window[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (length - 1)));
+        }
+        return window;
+      }
+
+      async function exportAudio(format) {
+        if (!outputBuffer) {
+          updateStatus("Error: No processed audio to export.");
+          return;
+        }
+        stopPlayback();
+        updateStatus(`Exporting to ${format.toUpperCase()}...`);
+        const wav = bufferToWave(outputBuffer);
+        downloadBlob(wav, `audio-mosaic.${format}`);
+        updateStatus("Export successful!");
+      }
+
+      function sendToDataBand() {
+        if (!outputBuffer) {
+          updateStatus("Error: No processed audio to send.");
+          return;
+        }
+        stopPlayback();
+        updateStatus("Preparing audio for DataBand...", true);
+
+        const wavBlob = bufferToWave(outputBuffer);
+        const reader = new FileReader();
+
+        reader.onload = function (event) {
+          try {
+            sessionStorage.setItem("audioData", event.target.result);
+            window.open("databand.html", "_blank");
+            updateStatus("Successfully sent audio to DataBand.");
+          } catch (e) {
+            updateStatus("Error: Could not send audio. Data may be too large.");
+            console.error("Session storage error:", e);
+          }
+        };
+
+        reader.onerror = function (error) {
+          updateStatus("Error reading audio file for sending.");
+          console.error("FileReader error:", error);
+        };
+
+        reader.readAsDataURL(wavBlob);
+      }
+
+      function bufferToWave(buffer) {
+        const length = buffer.length * 2;
+        const arrayBuffer = new ArrayBuffer(44 + length);
+        const view = new DataView(arrayBuffer);
+        const channelData = buffer.getChannelData(0);
+        let offset = 0;
+        const write = (str) => {
+          for (let i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+          }
+          offset += str.length;
+        };
+        write("RIFF");
+        view.setUint32(offset, 36 + length, true);
+        offset += 4;
+        write("WAVE");
+        write("fmt ");
+        view.setUint32(offset, 16, true);
+        offset += 4;
+        view.setUint16(offset, 1, true);
+        offset += 2;
+        view.setUint16(offset, 1, true);
+        offset += 2;
+        view.setUint32(offset, buffer.sampleRate, true);
+        offset += 4;
+        view.setUint32(offset, buffer.sampleRate * 2, true);
+        offset += 4;
+        view.setUint16(offset, 2, true);
+        offset += 2;
+        view.setUint16(offset, 16, true);
+        offset += 2;
+        write("data");
+        view.setUint32(offset, length, true);
+        offset += 4;
+        for (let i = 0; i < channelData.length; i++) {
+          const sample = Math.max(-1, Math.min(1, channelData[i]));
+          view.setInt16(
+            offset,
+            sample < 0 ? sample * 0x8000 : sample * 0x7fff,
+            true
+          );
+          offset += 2;
+        }
+        return new Blob([view], { type: "audio/wav" });
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.style.display = "none";
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function updateStatus(message, loading = false) {
+        const statusText = document.getElementById("statusText");
+        statusText.textContent = message;
+        statusText.classList.toggle("loading", loading);
+      }
+
+      function showProgress(show) {
+        const progressBar = document.getElementById("progressBar");
+        progressBar.style.display = show ? "block" : "none";
+        if (!show) {
+          document.getElementById("progressFill").style.width = "0%";
+        }
+      }
+
+      function updateProgress(percent) {
+        document.getElementById("progressFill").style.width = percent + "%";
+      }
+    </script>
+  </body>
+</html>
